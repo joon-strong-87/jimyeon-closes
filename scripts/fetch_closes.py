@@ -29,8 +29,10 @@ import requests
 
 KST = ZoneInfo("Asia/Seoul")
 OUT = Path(__file__).resolve().parent.parent / "closes"
-# 2026년 V2로 바뀜. 예전 주소는 NO_OPENAPI_SERVICE_ERROR 를 낸다. 앞에서부터 시도한다.
+# 2026년 V2로 바뀜: 서비스 GetStockSecuritiesInfoService_V2, 오퍼레이션 getStockPriceInfo_V2.
+# 새로 발급된 키는 V2 에만 등록된다. 앞에서부터 시도한다.
 URLS = [
+    "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2",
     "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo",
     "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo",
 ]
