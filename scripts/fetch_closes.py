@@ -29,7 +29,12 @@ import requests
 
 KST = ZoneInfo("Asia/Seoul")
 OUT = Path(__file__).resolve().parent.parent / "closes"
-URL = "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo"
+# 2026년 V2로 바뀜. 예전 주소는 NO_OPENAPI_SERVICE_ERROR 를 낸다. 앞에서부터 시도한다.
+URLS = [
+    "https://apis.data.go.kr/1160100/GetStockSecuritiesInfoService_V2/getStockPriceInfo",
+    "https://apis.data.go.kr/1160100/service/GetStockSecuritiesInfoService/getStockPriceInfo",
+]
+URL = URLS[0]
 SOURCE = "금융위원회 주식시세정보 (공공데이터포털 · 원천 한국거래소)"
 PAGE = 1000
 
@@ -50,8 +55,12 @@ def call(key: str, ymd: str, page: int) -> dict:
     for attempt in range(3):
         try:
             r = requests.get(URL, params=params, timeout=60)
+            if "NO_OPENAPI_SERVICE_ERROR" in r.text or "SERVICE_KEY_IS_NOT_REGISTERED" in r.text:
+                raise PermissionError(r.text[:200])
             r.raise_for_status()
             return r.json()["response"]
+        except PermissionError:
+            raise
         except Exception as e:
             if attempt == 2:
                 body = getattr(locals().get("r"), "text", "")[:300]
@@ -119,6 +128,21 @@ def main() -> int:
                    if not (OUT / f"{d.isoformat()}.json").exists()]
         if not targets:
             print("최근 7영업일 파일이 모두 있어요.")
+
+    global URL
+    if targets:  # 쓸 수 있는 엔드포인트 고르기
+        probe = targets[-1].strftime("%Y%m%d")
+        for u in URLS:
+            URL = u
+            try:
+                call(key, probe, 1)
+                print(f"엔드포인트: {u}")
+                break
+            except Exception as e:
+                print(f"엔드포인트 실패 {u}: {str(e)[:160]}")
+        else:
+            print("쓸 수 있는 엔드포인트가 없어요. 활용신청한 API가 '금융위원회_주식시세정보'인지, 키가 활성화됐는지 확인해 주세요.")
+            return 1
 
     errors = 0
     for day in targets:
